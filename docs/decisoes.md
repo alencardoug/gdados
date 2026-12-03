@@ -473,9 +473,13 @@ própria sessão:
    (`maxVersions: 2`): voltar mais longe é regenerar pelo commit, desde que o build seja
    reproduzível;
 3. nos projetos com Cloud Run, trocar a revisão manual por regras automáticas: política de limpeza
-   no Artifact Registry (manter a imagem mais recente de cada serviço) e regra de ciclo de vida nos
-   *buckets* `run-sources-*` (apagar fontes de deploy com mais de 7 dias). Uma conferência mensal
-   confirma que as regras funcionam;
+   no Artifact Registry (manter as 2 imagens mais recentes de cada serviço) e regra de ciclo de vida
+   nos *buckets* `run-sources-*` (apagar fontes de deploy com mais de 7 dias). Uma conferência mensal
+   confirma que as regras funcionam. A proposta original era manter só a mais recente; o Owner a
+   mudou para 2 em 27/11/2026, na sessão do `ws_plataforma_atendimento_codex`: se a imagem nova de
+   um deploy não sobe, o tráfego fica na revisão antiga, e com uma só imagem a limpeza apagaria a
+   dela, derrubando o serviço no próximo arranque a frio (`min-instances=0`). Lá a regra foi aplicada
+   com as 2 mais recentes, o *bucket* de fontes com 7 dias e `maxVersions: 2` nos dois sites;
 4. Secret Manager: a alternativa gratuita segura é juntar os segredos de cada projeto em um só (um
    JSON por projeto, 3 versões, dentro das 6 gratuitas), o que exige mudar o código dos três
    aplicativos. Variável de ambiente comum é gratuita, mas deixa as chaves visíveis a quem lê a
