@@ -44,7 +44,7 @@ seguintes; a crítica continua registrada na §6, e o Codex volta só quando o O
   ≤ 1500 ms, ≤ 1 MB por página, busca ≤ 150 ms por tecla, zoom ≤ 100 ms no grafo inteiro e ≤ 50 ms nos
   recortes, 390 px sem rolagem horizontal da página, teclado e foco visível, console sem erro. A
   verificação em `verificacao/` tem de continuar passando (39 de 39 na abertura da frente; 81 de 81 em
-  20/11/2026, depois da rodada 11).
+  20/11/2026, depois da rodada 11; 84 de 84 em 03/12/2026, depois da rodada 12).
 - Fidelidade (AGENTS.md, "Fontes e evidências"): não inventar contagem nem ligação; distinguir
   declarado, medido e verificado; `null` como ausente; rodapé de procedência em toda página;
   classificação de sensibilidade não vira decisão de exposição; seed e coluna gerada não são quebra
@@ -731,3 +731,64 @@ espaço marca a estação, a marcação sobrevive à recarga e, sem JavaScript, 
 cheguem já desenhados nela quando você der o "pode fazer"?
 
 Decisão do Owner (20/11/2026): aprovada como publicada; ajustes futuros entram em rodada nova.
+
+### Rodada 12 — Modelagem conceitual, lógica e física · 03/12/2026
+
+**Pedido do Owner (03/12/2026):** "Prefiro que crie o modelo conceitual, lógico e físico aqui no
+projeto", depois de perguntar se o portal tinha uma seção com esses três diagramas. Não tinha: havia
+o diagrama ER de `analytics` (estrutura, `#entidades`), a explicação em texto do conceito
+"Modelo conceitual, lógico e físico" e os diagramas por domínio que a origem publica no Modelo de
+Dados §2.11.
+
+**Construção do Claude.** Página nova `/estrutura/modelagem/`
+(`portal/src/pages/estrutura/modelagem.astro`, regras em `portal/src/lib/modelagem.mjs`). O assunto é
+o modelo transacional da origem (`source_db`, schema `oltp`, 40 tabelas em 9 domínios), o único que
+a origem declara nos três níveis. Um seletor de domínio, fixo no alto ao rolar, vale para os três
+diagramas e para as tabelas; o endereço guarda a escolha (`?dominio=`).
+
+- **Conceitual:** 27 conceitos de negócio, sem atributos, em `erDiagram`. O recorte mostra os
+  conceitos do domínio e, com borda tracejada, os de outros domínios ligados a eles; o modelo inteiro
+  é opção. **O agrupamento é proposta do portal** (`portal/src/conteudo/modelo_conceitual.yml`): um
+  conceito junta uma tabela principal e as que dependem dela por chave estrangeira obrigatória (itens,
+  histórico, endereços). As 40 ligações entre conceitos **não são escritas à mão**: saem das 56 chaves
+  estrangeiras, e o YAML só dá o verbo ("Cliente faz Pedido"). Cardinalidade: FK obrigatória da tabela
+  principal dá "exatamente 1"; opcional, "0 ou 1"; FK só de tabela dependente (itens) dá muitos para
+  muitos. O build recusa tabela sem conceito, conceito fora do domínio das tabelas, dependente sem
+  chave obrigatória até a principal, ligação sem verbo e verbo sem ligação.
+- **Lógico:** uma entidade por tabela, com atributos de negócio, tipo lógico (texto, inteiro,
+  decimal, data, data_e_hora…), PK/FK/UK e "opcional". Convenção do portal: as colunas de controle
+  (`created_at`, `updated_at`, `deleted_at`, ADR-0015 da origem) ficam só no físico. A correspondência
+  de tipos é do portal, e um tipo sem correspondência interrompe o build.
+- **Físico:** as mesmas tabelas como `oltp.<tabela>`, com o tipo do PostgreSQL, `NOT NULL` e todas
+  as colunas, e uma tabela de onde cada uma existe: `source_db.oltp` e `legacy_db.legacy` (Modelo de
+  Dados §1), `raw` e `raw_legacy` (pacote). As 4 tabelas sem cópia em `raw` apontam para o motivo em
+  `airbyte/streams.yml`. Não aparecem `CHECK`, índices e valores padrão: estão nos modelos SQLAlchemy da
+  origem, que o portal não copia.
+- **Alternativas em tabela:** conceitos, ligações (com a cardinalidade em números e as FKs que as
+  sustentam), onde cada tabela existe e as 418 colunas com tipo lógico e físico lado a lado.
+- **Até o dimensional:** para cada conceito, as relações de `analytics` que recebem colunas dele, pela
+  linhagem por coluna do pacote (origem declarada em `raw.<tabela>`), com a contagem. Saldo, reserva
+  de estoque e lista de preço não chegam a `analytics`, e a página diz isso.
+- Um exemplo em escada no alto: Pedido → `orders.total_amount` (`decimal`) → `oltp.orders.total_amount`
+  (`numeric(14,2) NOT NULL`), tirado dos dados.
+- Ligações: a página de estrutura aponta para a nova; o conceito "Modelo conceitual, lógico e físico"
+  a cita como exemplo.
+
+**Fontes.** Os trechos gerados do Dicionário de Dados §2 e do Modelo de Dados §2.11 da origem
+(`src/mvp_ed1/models/export.py` de lá os escreve a partir dos modelos), já copiados por commit na
+`v2.3.0`. O build confere um contra o outro: toda coluna FK tem ligação e vice-versa, a
+obrigatoriedade bate, e as contagens são as que o dicionário declara (40 tabelas, 418 campos). O
+pacote não traz o modelo de `oltp` (as relações `raw` não têm tipo nem chave), por isso a leitura vai
+aos documentos.
+
+**Verificação.** Unidade: 111 de 111 (6 novos em `portal/test/modelagem.test.mjs`, inclusive contra os
+documentos copiados). Estática nova (`verificacao/modelagem.mjs`, sem o código do portal): as 418
+colunas com tipo, obrigatoriedade e referência iguais às da origem, as cópias em `raw`/`raw_legacy` só
+quando o pacote as declara e as 43 FKs citadas nas ligações conferidas com o Modelo de Dados. Navegador:
+a página entra nas telas de 390 px e nas metas (primeira renderização 240 ms; 666 KB com o Mermaid). Os
+diagramas lógico e físico só são desenhados quando chegam perto da tela. E3: **84 de 84**
+([resultado](../verificacao/resultados/2026-12-03T07-21-06-351Z.json)).
+
+**Perguntas ao Owner.** O agrupamento em 27 conceitos faz sentido para você, ou prefere outro corte
+(por exemplo, "Uso de cupom" dentro de "Cupom")? Os verbos estão naturais? Quer que o modelo
+dimensional ganhe a mesma página em três níveis?

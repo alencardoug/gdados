@@ -90,6 +90,11 @@ Abra a sessão com `/home/doug/Projetos/gdados` como diretório de trabalho. O a
 `AGENTS.md` e os documentos apontados ali, além da especificação da página de conceitos.
 O histórico desta conversa não é necessário para compreender o escopo documentado.
 
+**Retomada de 03/12/2026:** a pedido do Owner, a rodada 12 da frente de layout criou a página
+`/estrutura/modelagem/`, com os modelos conceitual, lógico e físico do schema `oltp` da origem
+([layout §6, rodada 12](docs/layout.md)). E3 local 84 de 84; commit local, **não publicado**: o push
+publica e espera o "pode" do Owner, que também avalia o agrupamento em conceitos.
+
 **Retomada de 20/11/2026 (sessão `claude2`):**
 
 - frente de layout: as nove ideias da §5 de [docs/layout.md](docs/layout.md) foram construídas em

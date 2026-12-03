@@ -204,6 +204,12 @@ não é declarada pelo pacote: a ponta de quem aponta é "zero ou mais", e a pon
 um" só com teste `not_null` declarado na coluna, senão "zero ou um". A tabela das chaves estrangeiras é
 a alternativa textual. Nada é deduzido do nome de colunas ou testes.
 
+**Modelagem em três níveis (03/12/2026):** a página `/estrutura/modelagem/` desenha em Mermaid
+(`erDiagram`) os níveis conceitual, lógico e físico do schema `oltp`, gerados no build por
+`portal/src/lib/modelagem.mjs` a partir dos trechos gerados do Dicionário de Dados e do Modelo de Dados
+da origem. Vale a condição 3: o Mermaid só carrega nessa página e na de estrutura. Detalhes e
+verificação em [layout §6, rodada 12](layout.md).
+
 **Pendente:** nada nesta decisão. `cytoscape-dagre` e `cytoscape-elk` não foram adotados; se a E3 ou
 a E4 mostrarem que o layout próprio não basta, a extensão é avaliada e registrada aqui antes de entrar.
 
