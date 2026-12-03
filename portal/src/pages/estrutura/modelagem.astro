@@ -4,30 +4,19 @@
 // chaves. Lógico e físico: trechos gerados do Dicionário de Dados §2 e do Modelo de Dados §2.11 da
 // origem, lidos por commit. Ponte ao dimensional: linhagem por coluna do pacote. Mermaid só nesta
 // página e na de estrutura (D02, condição 3).
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import Conceito from "../../components/Conceito.astro";
-import { pacote, procedencia, lerArquivo, rota, rotaDaRelacao, rotaDaReferencia, rotaDoER, relacaoPorId } from "../../lib/portal.mjs";
+import { pacote, procedencia, rota, rotaDaRelacao, rotaDaReferencia, rotaDoER, relacaoPorId } from "../../lib/portal.mjs";
 import {
-  lerDicionario, lerLigacoes, lerTitulosDosDominios, modeloTransacional, modeloConceitual, definicaoConceitual,
-  definicaoTabelas, relacoesDimensionais, tipoLogico, TIPOS_LOGICOS, COLUNAS_DE_CONTROLE, CARDINALIDADE,
+  definicaoConceitual, definicaoTabelas, relacoesDimensionais, tipoLogico, TIPOS_LOGICOS, COLUNAS_DE_CONTROLE,
 } from "../../lib/modelagem.mjs";
+import { DICIONARIO, MODELO, transacional, titulos, conceitos, modelo, tituloDoDominio } from "../../lib/modelagem-no-portal.mjs";
 
-const DICIONARIO = "docs/dicionario_de_dados.md";
-const MODELO = "docs/modelo_de_dados.md";
 const STREAMS = "airbyte/streams.yml";
-const textoDoModelo = lerArquivo(MODELO);
-const dicionario = lerDicionario(lerArquivo(DICIONARIO));
-const transacional = modeloTransacional(dicionario, lerLigacoes(textoDoModelo));
-const { titulos, erros: errosDosTitulos } = lerTitulosDosDominios(textoDoModelo, dicionario);
-const conceitos = (await getCollection("modeloConceitual")).map((c) => ({ id: c.id, ...c.data }));
-const modelo = modeloConceitual(conceitos, transacional);
-const erros = [...transacional.erros, ...errosDosTitulos, ...modelo.erros];
-if (erros.length) throw new Error(`modelagem inválida:\n  ${erros.join("\n  ")}`);
 
 const dominios = transacional.dominios;
 const PADRAO = "vendas";
-const titulo = (d) => titulos.get(d) ?? d;
+const titulo = tituloDoDominio;
 const nomeDe = (id) => modelo.porId.get(id).nome;
 const tabelasDe = (d) => [...transacional.tabelas.values()].filter((t) => t.dominio === d);
 const nConceitos = conceitos.length;

@@ -37,6 +37,12 @@ if (pasta) {
 const registro = pasta ? null : registroDoArquivo(caminho);
 const trocas = pasta ? 0 : trocasNoArquivo(caminho);
 const temDiagrama = html?.includes('class="language-mermaid"') ?? false;
+// Os dois documentos cujos trechos gerados alimentam a página de modelagem (rodada 12) apontam para ela.
+const ALIMENTAM_A_MODELAGEM = {
+  "docs/modelo_de_dados.md": "As 40 tabelas e as chaves estrangeiras deste documento aparecem no portal em três níveis, conceitual, lógico e físico, com um diagrama por domínio:",
+  "docs/dicionario_de_dados.md": "Os campos, tipos e chaves deste documento aparecem no portal em três níveis, conceitual, lógico e físico, com um diagrama por domínio:",
+};
+const notaDaModelagem = pasta ? null : ALIMENTAM_A_MODELAGEM[caminho] ?? null;
 ---
 <Base titulo={caminho} secao="estrutura">
 <p class="migalhas">
@@ -50,6 +56,7 @@ const temDiagrama = html?.includes('class="language-mermaid"') ?? false;
   Este conteúdo pertence à origem. O portal exibe o texto e não o reinterpreta.
   {html && <> Links para arquivos que não foram copiados aparecem <span class="fora-da-copia">assim</span>, sem destino.</>}
 </p>
+{notaDaModelagem && <aside class="bloco portal"><span class="rotulo">No portal</span>{notaDaModelagem} <a href={rota("estrutura/modelagem/")}>Modelagem: conceitual, lógica e física</a>.</aside>}
 {pasta ? (
   <ul>{filhos.map((f) => <li><a href={rotaDoArquivo(`${caminho}/${f}`)}><code>{f}</code></a></li>)}</ul>
 ) : html ? (

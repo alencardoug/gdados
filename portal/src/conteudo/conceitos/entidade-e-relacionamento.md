@@ -7,6 +7,9 @@ exemplos:
     ref: "docs/modelo_de_dados.md#211-diagrama-entidade-relacionamento"
     nota: os diagramas do modelo transacional, gerados pela origem
   - tipo: pagina
+    ref: "estrutura/modelagem/#logico"
+    nota: as entidades do modelo transacional, com atributos, chaves e cardinalidade, por domínio
+  - tipo: pagina
     ref: "estrutura/#logica"
     nota: as entidades e os grãos do modelo dimensional
   - tipo: pagina

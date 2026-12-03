@@ -48,6 +48,7 @@
     - { rotulo: Infraestrutura, termos: [conteiner, terraform, paridade] }
     - { rotulo: Artefatos de código, termos: [projeto-dbt, contrato] }
   pratica:
+    - { tipo: pagina, ref: "estrutura/modelagem/", nota: "o mesmo dado nos níveis conceitual, lógico e físico" }
     - { tipo: pagina, ref: "estrutura/#fisica", nota: "as camadas e as materializações" }
     - { tipo: arquivo, ref: "docs/arquitetura.md#5-mapa-de-paridade-local--gcp", nota: "o mapa de paridade da origem" }
     - { tipo: pagina, ref: "estrutura/#ambientes", nota: "o que é declaração e o que é registro datado" }

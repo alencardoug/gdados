@@ -6,6 +6,9 @@ exemplos:
   - tipo: arquivo
     ref: "docs/modelo_de_dados.md#210-desvios-deliberados-da-3fn"
     nota: os desvios que a origem decidiu, cada um com motivo
+  - tipo: pagina
+    ref: "estrutura/modelagem/?dominio=vendas#logico"
+    nota: o modelo normalizado de vendas, com pedido, itens e histórico em tabelas separadas
 fontes: []
 revisado_em: "2026-11-17"
 ---

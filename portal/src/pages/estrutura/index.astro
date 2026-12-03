@@ -126,6 +126,7 @@ import LadoALado from "../../components/LadoALado.astro";
 </tbody></table></div>
 
 <h2 id="entidades"><Conceito id="entidade-e-relacionamento">Relacionamentos</Conceito> entre as relações</h2>
+<p class="suave">Este é o modelo dimensional de <code>analytics</code>. O modelo transacional (<code>oltp</code>), de onde ele vem, está em <a href={rota("estrutura/modelagem/")}>Modelagem: conceitual, lógica e física</a>.</p>
 {modeloInteiro == null ? <p><span class="ausente">Nenhuma chave primária ou estrangeira declarada no pacote da {procedencia.ref}.</span></p> : <>
 <p>
   O diagrama é gerado das <Conceito id="chave">chaves</Conceito> primárias e estrangeiras que o pacote declara (<code>primary_key</code> e <code>foreign_keys</code>).

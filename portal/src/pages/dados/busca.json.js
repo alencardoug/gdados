@@ -2,6 +2,7 @@
 import { pacote, relacoes, rotaDaRelacao, rotaDaColuna, rotaDaPergunta, rotaDaMetrica, rotaDoFiltro, rotaDaReferencia } from "../../lib/portal.mjs";
 import { semMarcacao } from "../../lib/markdown.mjs";
 import { termos } from "../../lib/editorial.mjs";
+import { conceitos, rotaDaModelagem, tituloDoDominio } from "../../lib/modelagem-no-portal.mjs";
 
 const resumo = (t, n = 120) => {
   if (t == null) return null;
@@ -28,6 +29,11 @@ export function GET() {
   }
   for (const t of termos) {
     e.push({ k: "conceito", id: t.id, rotulo: t.titulo, texto: [t.termos.join(", "), t.escrito ? null : "explicação pendente"].filter(Boolean).join(" · "), href: t.href });
+  }
+  // Modelo conceitual (rodada 12): a página e cada conceito de negócio, com as tabelas que ele agrupa.
+  e.push({ k: "pagina", id: "estrutura/modelagem", rotulo: "Modelagem: conceitual, lógica e física", texto: "modelo conceitual, modelo lógico, modelo físico, diagrama entidade-relacionamento do oltp", href: rotaDaModelagem(null, null) });
+  for (const c of conceitos) {
+    e.push({ k: "modelo", id: c.id, rotulo: c.nome, texto: `${tituloDoDominio(c.dominio)} · ${c.tabelas.join(", ")}`, href: rotaDaModelagem(c.dominio, `conceito-${c.id}`) });
   }
   for (const i of pacote.open_items) {
     const href = rotaDaReferencia(i.anchor);

@@ -22,6 +22,7 @@ import {
 } from "../../../lib/portal.mjs";
 import { exampleForRelation, caseUrl, legacyUrl, rawByBridge } from "../../../lib/legado-no-portal.mjs";
 import { MARCADOR_PESSOAL } from "../../../lib/origem.mjs";
+import { conceitoDaCopia, conceitosDaRelacao, rotaDaModelagem, tituloDoDominio } from "../../../lib/modelagem-no-portal.mjs";
 
 export function getStaticPaths() {
   return relacoes.map((x) => ({ params: { id: x.id } }));
@@ -89,6 +90,8 @@ const sustentacao = auditoria ? [
   ...(auditoria.checks ?? []).map((id) => ({ id, nome: id.split("::").slice(1).join("::") || id, origem: "pytest", resultado: pacote.checks[id]?.result ?? null, existe: id in pacote.checks })),
   ...(auditoria.data_tests ?? []).map((id) => ({ id, nome: pacote.tests[id]?.test ?? id, origem: "dbt", resultado: pacote.tests[id]?.result ?? null, existe: id in pacote.tests })),
 ] : [];
+const copiaDoModelo = conceitoDaCopia(x.id);
+const conceitosDeOrigem = conceitosDaRelacao(x.id);
 ---
 <Base titulo={x.id} secao="governanca" descricao={`Relação ${x.id} no catálogo do portal.`}>
 <p class="migalhas"><a href={rota("governanca/")}>Governança</a> › <a href={rota(`governanca/?camada=${x.camada}#catalogo`)}>{x.camada}</a></p>
@@ -135,6 +138,8 @@ const sustentacao = auditoria ? [
     : <><span class="ausente">nenhuma declarada</span>{semChave && camadasComChave.length > 0 && <span class="suave"> (neste pacote há chaves declaradas em {camadasComChave.join(", ")})</span>}</>}</dd>
   {x.referenciadaPor.length > 0 && <><dt>Referenciada por</dt><dd>{x.referenciadaPor.map((f) => <div>{lnkRef(f.relacao, f.column) ? <a href={lnkRef(f.relacao, f.column)}><Identificador value={`${f.relacao}.${f.column}`} /></a> : <Identificador value={`${f.relacao}.${f.column}`} />}</div>)}</dd></>}
   {noModelo && <><dt><Conceito id="entidade-e-relacionamento">Diagrama entidade-relacionamento</Conceito></dt><dd><a href={rotaDoER(x.id)}>Ver esta relação e as ligadas a ela por chave</a></dd></>}
+  {copiaDoModelo && <><dt><Conceito id="perspectivas-de-modelagem">Modelo transacional</Conceito></dt><dd>Cópia da tabela <Identificador value={copiaDoModelo.tabela} /> do conceito <a href={rotaDaModelagem(copiaDoModelo.conceito.dominio, `conceito-${copiaDoModelo.conceito.id}`)}>{copiaDoModelo.conceito.nome}</a> ({tituloDoDominio(copiaDoModelo.conceito.dominio)}). <a href={rotaDaModelagem(copiaDoModelo.conceito.dominio, "conceitual")}>Ver o domínio nos níveis conceitual, lógico e físico</a></dd></>}
+  {conceitosDeOrigem.length > 0 && <><dt><Conceito id="perspectivas-de-modelagem">Conceitos de origem</Conceito></dt><dd>{conceitosDeOrigem.map(({ conceito, colunas }) => <span class="dimensional"><a href={rotaDaModelagem(conceito.dominio, `conceito-${conceito.id}`)}>{conceito.nome}</a> ({colunas} {colunas === 1 ? "coluna" : "colunas"})</span>)}<div class="suave">Conceitos do modelo transacional com colunas que chegam a esta relação, pela linhagem por coluna.</div></dd></>}
   {citada.length > 0 && <><dt>Exemplo nas explicações</dt><dd>{citada.map((t) => <a href={t.href}>{t.titulo}</a>).reduce((a, b) => [a, ", ", b])}</dd></>}
   {x.perguntas.length > 0 && <><dt>Perguntas que a usam</dt><dd>{x.perguntas.map((q) => <a href={rotaDaPergunta(q)}>{q}</a>).reduce((a, b) => [a, ", ", b])}</dd></>}
 </dl>

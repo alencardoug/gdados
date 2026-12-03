@@ -17,6 +17,9 @@ exemplos:
     ref: analytics.dim_date
     nota: uma dimensão referenciada pelas chaves estrangeiras de várias fatos
   - tipo: pagina
+    ref: "estrutura/modelagem/#colunas"
+    nota: PK, FK e UK de cada coluna do modelo transacional, com a tabela para onde a FK aponta
+  - tipo: pagina
     ref: "estrutura/#entidades"
     nota: o diagrama gerado das chaves primárias e estrangeiras do pacote
 fontes: []
