@@ -1,0 +1,346 @@
+---
+// Modelagem em três níveis do modelo transacional da origem (PLANO §3; docs/layout.md, rodada 12).
+// Conceitual: agrupamento editorial (src/conteudo/modelo_conceitual.yml) com ligações derivadas das
+// chaves. Lógico e físico: trechos gerados do Dicionário de Dados §2 e do Modelo de Dados §2.11 da
+// origem, lidos por commit. Ponte ao dimensional: linhagem por coluna do pacote. Mermaid só nesta
+// página e na de estrutura (D02, condição 3).
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Conceito from "../../components/Conceito.astro";
+import { pacote, procedencia, lerArquivo, rota, rotaDaRelacao, rotaDaReferencia, rotaDoER, relacaoPorId } from "../../lib/portal.mjs";
+import {
+  lerDicionario, lerLigacoes, lerTitulosDosDominios, modeloTransacional, modeloConceitual, definicaoConceitual,
+  definicaoTabelas, relacoesDimensionais, tipoLogico, TIPOS_LOGICOS, COLUNAS_DE_CONTROLE, CARDINALIDADE,
+} from "../../lib/modelagem.mjs";
+
+const DICIONARIO = "docs/dicionario_de_dados.md";
+const MODELO = "docs/modelo_de_dados.md";
+const STREAMS = "airbyte/streams.yml";
+const textoDoModelo = lerArquivo(MODELO);
+const dicionario = lerDicionario(lerArquivo(DICIONARIO));
+const transacional = modeloTransacional(dicionario, lerLigacoes(textoDoModelo));
+const { titulos, erros: errosDosTitulos } = lerTitulosDosDominios(textoDoModelo, dicionario);
+const conceitos = (await getCollection("modeloConceitual")).map((c) => ({ id: c.id, ...c.data }));
+const modelo = modeloConceitual(conceitos, transacional);
+const erros = [...transacional.erros, ...errosDosTitulos, ...modelo.erros];
+if (erros.length) throw new Error(`modelagem inválida:\n  ${erros.join("\n  ")}`);
+
+const dominios = transacional.dominios;
+const PADRAO = "vendas";
+const titulo = (d) => titulos.get(d) ?? d;
+const nomeDe = (id) => modelo.porId.get(id).nome;
+const tabelasDe = (d) => [...transacional.tabelas.values()].filter((t) => t.dominio === d);
+const nConceitos = conceitos.length;
+const nTabelas = transacional.tabelas.size;
+const nLigacoes = transacional.ligacoes.length;
+
+const definicoes = dominios.map((d) => ({
+  dominio: d,
+  conceitual: definicaoConceitual(modelo, d, titulos),
+  logico: definicaoTabelas(transacional, d, "logico", titulos),
+  fisico: definicaoTabelas(transacional, d, "fisico", titulos),
+}));
+const conceitualInteiro = definicaoConceitual(modelo, null, titulos);
+const inicial = definicoes.find((x) => x.dominio === PADRAO) ?? definicoes[0];
+
+// Um exemplo nos três níveis, tirado dos dados: o Pedido e o valor total.
+const exConceito = modelo.porId.get("pedido");
+const exTabela = transacional.tabelas.get(exConceito?.tabelas[0]);
+const exColuna = exTabela?.colunas.find((c) => c.nome === "total_amount");
+if (!exConceito || !exColuna) throw new Error("modelagem: o exemplo (pedido, orders.total_amount) não está nos dados");
+
+// Ligações: frase e cardinalidade em números, nas duas direções.
+const NUMEROS = { "um": "1", "zero-ou-um": "0 ou 1", "zero-ou-mais": "0 ou mais" };
+const ligacoesConceituais = modelo.relacoes.map((r) => ({
+  ...r,
+  dominios: [...new Set([modelo.porId.get(r.pai).dominio, modelo.porId.get(r.filho).dominio])].join(" "),
+}));
+const ligacaoDaColuna = new Map(transacional.ligacoes.map((l) => [`${l.filha}.${l.coluna}`, l]));
+
+// Onde cada tabela existe fisicamente.
+const relacaoSeExiste = (id) => (pacote.relations[id] ? id : null);
+const naoIngeridas = [...transacional.tabelas.keys()].filter((t) => !pacote.relations[`raw.${t}`]);
+
+const contagemTipos = new Map();
+for (const t of transacional.tabelas.values()) for (const c of t.colunas) {
+  const base = c.tipo.replace(/\(.*$/, "");
+  contagemTipos.set(base, (contagemTipos.get(base) ?? 0) + 1);
+}
+const tiposEmUso = Object.entries(TIPOS_LOGICOS).filter(([f]) => contagemTipos.has(f));
+---
+<Base titulo="Modelagem: conceitual, lógica e física" secao="estrutura" descricao="O modelo transacional da origem nos níveis conceitual, lógico e físico, com diagramas gerados das chaves.">
+<p class="suave"><a href={rota("estrutura/")}>Estrutura e ambientes</a> › Modelagem</p>
+<h1>Modelagem: conceitual, lógica e física</h1>
+<p class="lead">
+  O mesmo dado pode ser descrito em <Conceito id="perspectivas-de-modelagem">três níveis</Conceito>. Esta página mostra os três
+  níveis do modelo transacional da origem: o banco do marketplace, schema <code>oltp</code>, com {nTabelas} tabelas em {dominios.length} domínios.
+  No fim, ela mostra onde cada conceito reaparece no modelo dimensional de <code>analytics</code>.
+</p>
+<nav aria-label="Nesta página"><a href="#niveis">Os três níveis</a> · <a href="#conceitual">Conceitual</a> · <a href="#logico">Lógico</a> · <a href="#fisico">Físico</a> · <a href="#colunas">Colunas</a> · <a href="#dimensional">Até o dimensional</a> · <a href="#fontes">De onde vem</a></nav>
+
+<h2 id="niveis">Os três níveis lado a lado</h2>
+<div class="rolagem"><table>
+<thead><tr><th scope="col">Nível</th><th scope="col">Pergunta que responde</th><th scope="col">O que aparece aqui</th><th scope="col">De onde vem</th></tr></thead>
+<tbody>
+  <tr><th scope="row"><a href="#conceitual">Conceitual</a></th><td>Que coisas o negócio reconhece e como elas se ligam?</td><td>{nConceitos} conceitos e {modelo.relacoes.length} ligações, com nomes em português, sem atributos</td><td>Agrupamento <strong>proposto pelo portal</strong>; ligações e cardinalidade <strong>derivadas</strong> das {nLigacoes} chaves estrangeiras da origem</td></tr>
+  <tr><th scope="row"><a href="#logico">Lógico</a></th><td>Que atributos e chaves cada entidade tem, sem depender do banco?</td><td>Uma entidade por tabela, com atributos de negócio, tipo lógico, chaves e o que é opcional</td><td>Trechos gerados do <a href={rotaDaReferencia(`${DICIONARIO}#2-catálogo-de-objetos-e-campos`)}>Dicionário de Dados §2</a> e do <a href={rotaDaReferencia(`${MODELO}#211-diagrama-entidade-relacionamento`)}>Modelo de Dados §2.11</a>, <strong>declarados</strong> nos modelos da origem</td></tr>
+  <tr><th scope="row"><a href="#fisico">Físico</a></th><td>Como o banco guarda de fato?</td><td>Tabelas do schema <code>oltp</code> com os tipos do PostgreSQL, <code>NOT NULL</code>, colunas de controle e onde cada tabela existe</td><td>Os mesmos trechos gerados, mais as relações declaradas no pacote da <code>{procedencia.ref}</code></td></tr>
+</tbody></table></div>
+
+<figure class="escada-de-niveis" aria-labelledby="escada-legenda">
+  <figcaption id="escada-legenda">Um exemplo nos três níveis: o valor total do pedido</figcaption>
+  <ol>
+    <li><span class="nivel">Conceitual</span><strong>{exConceito.nome}</strong><span class="suave">{exConceito.descricao}</span></li>
+    <li><span class="nivel">Lógico</span><code>{exTabela.nome}.{exColuna.nome}</code><span class="suave">tipo lógico <code>{tipoLogico(exColuna.tipo)}</code>, {exColuna.obrigatoria ? "obrigatório" : "opcional"}; a entidade <code>{exTabela.nome}</code> é uma das {exConceito.tabelas.length} tabelas do conceito</span></li>
+    <li><span class="nivel">Físico</span><code>oltp.{exTabela.nome}.{exColuna.nome}</code><span class="suave"><code>{exColuna.tipo}</code>{exColuna.obrigatoria && <> <code>NOT NULL</code></>}, no banco <code>source_db</code> (PostgreSQL)</span></li>
+  </ol>
+</figure>
+
+<p>Escolha um domínio na barra abaixo. Ela acompanha a rolagem e vale para os três diagramas e as tabelas da página.</p>
+<form class="seletor-de-dominio" id="modelagem-form" action="#conceitual">
+  <label>Domínio <select id="modelagem-dominio" name="dominio">
+    {definicoes.map((x) => <option value={x.dominio} selected={x.dominio === inicial.dominio} data-conceitual={x.conceitual} data-logico={x.logico} data-fisico={x.fisico}>{titulo(x.dominio)} ({tabelasDe(x.dominio).length} tabelas)</option>)}
+  </select></label>
+</form>
+
+<h2 id="conceitual">Nível conceitual</h2>
+<p>
+  Cada caixa é um conceito do negócio. Um conceito junta uma tabela principal e as tabelas que só existem por causa dela,
+  como os itens e o histórico de um pedido. As caixas com borda tracejada são conceitos de outro domínio ligados a este.
+  Leia cada linha como uma frase, do lado que tem um só para o lado que tem muitos: "Cliente faz Pedido".
+</p>
+<ul class="legenda-er">
+  <li>Dois traços na ponta: exatamente 1 (a chave estrangeira é obrigatória).</li>
+  <li>Um traço e um círculo: 0 ou 1 (a chave estrangeira é opcional).</li>
+  <li>Pé de galinha (três pontas) e um círculo: 0 ou mais. A origem não declara um mínimo além disso.</li>
+  <li>Muitos nos dois lados: a ligação passa pelos itens (um pedido tem vários SKUs, e um SKU está em vários pedidos).</li>
+</ul>
+<label class="seletor-de-recorte"><input type="checkbox" id="conceitual-inteiro"> Mostrar o modelo conceitual inteiro ({nConceitos} conceitos)</label>
+<div id="conceitual-diagrama" class="diagrama" data-definicao={inicial.conceitual} data-inteiro={conceitualInteiro}><p class="suave">Carregando o diagrama…</p></div>
+<details><summary>Definição do diagrama (Mermaid, gerada no build)</summary><pre><code id="conceitual-definicao">{inicial.conceitual}</code></pre></details>
+
+<h3>Conceitos (alternativa em tabela)</h3>
+<div class="rolagem"><table class="filtrada">
+<thead><tr><th scope="col">Conceito</th><th scope="col">Domínio</th><th scope="col">O que é</th><th scope="col">Tabelas (a principal primeiro)</th></tr></thead>
+<tbody>
+{conceitos.map((c) => (
+  <tr id={`conceito-${c.id}`} data-dominios={c.dominio}>
+    <th scope="row">{c.nome}</th>
+    <td>{titulo(c.dominio)}</td>
+    <td>{c.descricao}</td>
+    <td>{c.tabelas.map((t) => <code>{t}</code>).reduce((a, b) => [a, ", ", b])}</td>
+  </tr>
+))}
+</tbody></table></div>
+<h3>Ligações entre conceitos (alternativa em tabela)</h3>
+<div class="rolagem"><table class="filtrada">
+<thead><tr><th scope="col">Frase</th><th scope="col">Cada um do lado de muitos se liga a</th><th scope="col">Cada um do lado de um se liga a</th><th scope="col">Chaves estrangeiras que a sustentam</th></tr></thead>
+<tbody>
+{ligacoesConceituais.map((r) => (
+  <tr data-dominios={r.dominios}>
+    <td><strong>{nomeDe(r.pai)}</strong> {r.verbo} <strong>{nomeDe(r.filho)}</strong></td>
+    <td>{nomeDe(r.filho)} → {nomeDe(r.pai)}: {NUMEROS[r.ladoPai]}{r.muitosParaMuitos && <span class="suave"> (pelos itens)</span>}</td>
+    <td>{nomeDe(r.pai)} → {nomeDe(r.filho)}: {NUMEROS[r.ladoFilho]}</td>
+    <td>{r.ligacoes.map((l) => <span class="fk"><code>{l.filha}.{l.coluna}</code> → <code>{l.pai}</code>{!l.obrigatoria && <span class="suave"> (opcional)</span>}</span>)}</td>
+  </tr>
+))}
+</tbody></table></div>
+
+<h2 id="logico">Nível lógico</h2>
+<p>
+  Agora cada tabela é uma entidade, com os atributos que o negócio precisa e um tipo lógico (texto, inteiro, decimal, data…), que não depende do banco.
+  <abbr title="chave primária">PK</abbr> identifica a linha, <abbr title="chave estrangeira">FK</abbr> aponta para outra entidade e
+  <abbr title="chave única">UK</abbr> marca um valor que não se repete, como um código de negócio. "opcional" quer dizer que o atributo pode ficar vazio.
+</p>
+<p class="suave">
+  Convenção do portal: as colunas de controle do registro ({COLUNAS_DE_CONTROLE.map((c) => <code>{c}</code>).reduce((a, b) => [a, ", ", b])}) ficam de fora deste nível.
+  Elas servem à carga incremental e à exclusão lógica (ADR-0015 da origem), não ao negócio, e aparecem no nível físico.
+  As tabelas de outros domínios referenciadas por estas aparecem só com a chave primária e com borda tracejada. As que apontam para estas aparecem no domínio delas.
+</p>
+<div id="logico-diagrama" class="diagrama" data-definicao={inicial.logico}><p class="suave">O diagrama é desenhado quando esta parte da página aparece na tela.</p></div>
+<details><summary>Definição do diagrama (Mermaid, gerada no build)</summary><pre><code id="logico-definicao">{inicial.logico}</code></pre></details>
+<details><summary>Do tipo físico ao tipo lógico</summary>
+<div class="rolagem"><table>
+<thead><tr><th scope="col">Tipo no PostgreSQL</th><th scope="col">Tipo lógico</th><th scope="col">Colunas com esse tipo</th></tr></thead>
+<tbody>{tiposEmUso.map(([f, l]) => <tr><td><code>{f}</code></td><td><code>{l}</code></td><td>{contagemTipos.get(f)}</td></tr>)}</tbody>
+</table></div>
+<p class="suave">A correspondência é do portal. Um tipo novo na origem sem correspondência aqui interrompe o build.</p>
+</details>
+
+<h2 id="fisico">Nível físico</h2>
+<p>
+  As mesmas tabelas, agora como o PostgreSQL as cria no banco <code>source_db</code>, schema <code>oltp</code>: o tipo exato
+  (<code>varchar(32)</code>, <code>numeric(12,2)</code>…), o <code>NOT NULL</code> de cada coluna e todas as colunas, inclusive as de controle.
+  No diagrama, os parênteses dos tipos viram <code>_</code>, como no diagrama da própria origem, porque o Mermaid não os aceita. A tabela de colunas abaixo mostra o tipo exato.
+</p>
+<div id="fisico-diagrama" class="diagrama" data-definicao={inicial.fisico}><p class="suave">O diagrama é desenhado quando esta parte da página aparece na tela.</p></div>
+<details><summary>Definição do diagrama (Mermaid, gerada no build)</summary><pre><code id="fisico-definicao">{inicial.fisico}</code></pre></details>
+
+<h3>Onde cada tabela existe</h3>
+<p>
+  O nível físico também diz <em>onde</em> o dado mora. Segundo o <a href={rotaDaReferencia(`${MODELO}#1-origens`)}>Modelo de Dados §1</a>, as {nTabelas} tabelas
+  existem em dois bancos de origem: <code>source_db.oltp</code>, com tipagem estrita e restrições completas, e <code>legacy_db.legacy</code>, com os mesmos nomes,
+  tipos flexíveis (<code>text</code>) e restrições relaxadas. No armazém, a ingestão as copia para <code>raw</code> e <code>raw_legacy</code>, conforme o pacote.
+  {naoIngeridas.length > 0 && <>As {naoIngeridas.length} tabelas sem cópia em <code>raw</code> ficam fora da ingestão porque nenhum modelo as lê (<a href={rotaDaReferencia(STREAMS)}><code>{STREAMS}</code></a>).</>}
+</p>
+<div class="rolagem"><table class="filtrada">
+<thead><tr><th scope="col">Tabela</th><th scope="col"><code>source_db.oltp</code></th><th scope="col"><code>legacy_db.legacy</code></th><th scope="col"><code>raw</code> (armazém)</th><th scope="col"><code>raw_legacy</code> (armazém)</th></tr></thead>
+<tbody>
+{[...transacional.tabelas.values()].map((t) => {
+  const raw = relacaoSeExiste(`raw.${t.nome}`), rawLegacy = relacaoSeExiste(`raw_legacy.${t.nome}`);
+  return (
+  <tr data-dominios={t.dominio}>
+    <th scope="row"><code>{t.nome}</code></th>
+    <td>declarada</td>
+    <td>declarada</td>
+    <td>{raw ? <a href={rotaDaRelacao(raw)}><code>{raw}</code></a> : <span class="ausente">não ingerida</span>}</td>
+    <td>{rawLegacy ? <a href={rotaDaRelacao(rawLegacy)}><code>{rawLegacy}</code></a> : <span class="ausente">não ingerida</span>}</td>
+  </tr>
+  );
+})}
+</tbody></table></div>
+<p class="suave">
+  O que este nível ainda não mostra: as restrições <code>CHECK</code>, os índices e os valores padrão. Eles estão nos modelos SQLAlchemy da origem,
+  que o portal não copia, e o <a href={rotaDaReferencia(`${MODELO}#210-desvios-deliberados-da-3fn`)}>Modelo de Dados §2.10</a> cita alguns.
+  O lado GCP (BigQuery) está em <a href={rota("estrutura/#lado-a-lado")}>Local e GCP</a>.
+</p>
+
+<h2 id="colunas">Colunas do domínio (alternativa em tabela aos diagramas lógico e físico)</h2>
+<div class="rolagem"><table class="filtrada">
+<thead><tr><th scope="col">Tabela</th><th scope="col">Coluna</th><th scope="col">Tipo lógico</th><th scope="col">Tipo físico</th><th scope="col">Obrigatória</th><th scope="col">Chave</th><th scope="col">Aponta para</th><th scope="col">Nível</th></tr></thead>
+<tbody>
+{[...transacional.tabelas.values()].flatMap((t) => t.colunas.map((c) => {
+  const l = ligacaoDaColuna.get(`${t.nome}.${c.nome}`);
+  const controle = COLUNAS_DE_CONTROLE.includes(c.nome);
+  return (
+  <tr data-dominios={t.dominio}>
+    <td><code>{t.nome}</code></td>
+    <th scope="row"><code>{c.nome}</code></th>
+    <td>{controle ? <span class="suave">—</span> : <code>{tipoLogico(c.tipo)}</code>}</td>
+    <td><code>{c.tipo}</code></td>
+    <td>{c.obrigatoria ? "sim" : "não"}</td>
+    <td>{c.chaves.length ? c.chaves.join(", ") : <span class="suave">—</span>}</td>
+    <td>{l ? <code>{l.pai}</code> : <span class="suave">—</span>}</td>
+    <td>{controle ? "só físico (controle)" : "lógico e físico"}</td>
+  </tr>
+  );
+}))}
+</tbody></table></div>
+
+<h2 id="dimensional">Do conceito ao modelo dimensional</h2>
+<p>
+  Os conceitos reaparecem em <code>analytics</code>, o modelo dimensional, como <Conceito id="fato">fatos</Conceito> e <Conceito id="dimensao">dimensões</Conceito>.
+  A ligação abaixo vem da <Conceito id="linhagem">linhagem</Conceito> por coluna do pacote: uma relação de <code>analytics</code> entra na lista
+  quando alguma coluna dela tem origem declarada numa tabela do conceito, em <code>raw</code>. O número é a quantidade dessas colunas.
+  Muitas fatos recebem só uma ou duas colunas de um conceito, em geral a chave que liga a fato à dimensão dele.
+</p>
+<div class="rolagem"><table class="filtrada">
+<thead><tr><th scope="col">Conceito</th><th scope="col">Relações de <code>analytics</code> (colunas com origem no conceito)</th></tr></thead>
+<tbody>
+{conceitos.map((c) => {
+  const rels = relacoesDimensionais(pacote, c.tabelas);
+  return (
+  <tr data-dominios={c.dominio}>
+    <th scope="row">{c.nome}</th>
+    <td>{rels.length ? rels.map((r) => <span class="dimensional"><a href={rotaDaRelacao(r.id)}><code>{r.id}</code></a> ({r.colunas}){relacaoPorId.get(r.id)?.r.primary_key?.length ? <> · <a href={rotaDoER(r.id)}>no diagrama ER</a></> : null}</span>) : <span class="ausente">nenhuma relação de analytics recebe colunas destas tabelas</span>}</td>
+  </tr>
+  );
+})}
+</tbody></table></div>
+
+<h2 id="fontes">De onde vem cada parte</h2>
+<ul>
+  <li><strong>Declarado pela origem</strong>, nos trechos gerados dos modelos SQLAlchemy, lidos no commit <code>{procedencia.commit.slice(0, 7)}</code> (<code>{procedencia.ref}</code>):
+    tabelas, colunas, tipos, obrigatoriedade e chaves (<a href={rotaDaReferencia(DICIONARIO)}>Dicionário de Dados</a> §2); a tabela referenciada por cada chave estrangeira e os títulos dos domínios
+    (<a href={rotaDaReferencia(MODELO)}>Modelo de Dados</a> §2 e §2.11). O build confere um contra o outro: {nTabelas} tabelas, {nLigacoes} chaves estrangeiras e {[...transacional.tabelas.values()].reduce((n, t) => n + t.colunas.length, 0)} campos, como o dicionário declara.</li>
+  <li><strong>Declarado no pacote</strong>: as relações <code>raw</code> e <code>raw_legacy</code> e a linhagem por coluna até <code>analytics</code>.</li>
+  <li><strong>Proposto pelo portal</strong>: o agrupamento das tabelas em {nConceitos} conceitos, os nomes e as descrições deles, os verbos das ligações, a correspondência de tipos e a separação das colunas de controle.
+    O build recusa conceito fora do domínio das tabelas, tabela sem conceito, tabela dependente sem chave obrigatória até a principal, ligação sem verbo e verbo sem ligação.</li>
+</ul>
+<p class="suave">O modelo dimensional com as chaves de <code>analytics</code> está em <a href={rota("estrutura/#entidades")}>Relacionamentos entre as relações</a>.</p>
+</Base>
+<script>
+import mermaid from "mermaid";
+import { configurarMermaid, redesenharNaTroca } from "../../cliente/mermaid-tema.js";
+const OPCOES = { er: { useMaxWidth: false } };
+configurarMermaid(mermaid, OPCOES);
+
+const seletor = document.getElementById("modelagem-dominio");
+const inteiro = document.getElementById("conceitual-inteiro");
+const alvos = {
+  conceitual: document.getElementById("conceitual-diagrama"),
+  logico: document.getElementById("logico-diagrama"),
+  fisico: document.getElementById("fisico-diagrama"),
+};
+const vez = { conceitual: 0, logico: 0, fisico: 0 };
+const visiveis = new Set(["conceitual"]);
+let fila = Promise.resolve();
+
+const definicao = (nivel) => {
+  if (nivel === "conceitual" && inteiro.checked) return alvos.conceitual.dataset.inteiro;
+  return seletor.selectedOptions[0].dataset[nivel];
+};
+
+// O Mermaid desenha um diagrama por vez; a fila evita que dois desenhos disputem o mesmo id.
+const desenhar = (nivel) => {
+  const alvo = alvos[nivel];
+  const texto = definicao(nivel);
+  document.getElementById(`${nivel}-definicao`).textContent = texto;
+  if (!visiveis.has(nivel)) { alvo.dataset.pendente = "1"; return fila; }
+  const minha = ++vez[nivel];
+  alvo.dataset.pronto = "";
+  fila = fila.then(async () => {
+    if (minha !== vez[nivel]) return;
+    try {
+      const { svg } = await mermaid.render(`${nivel}-svg-${minha}`, texto);
+      if (minha !== vez[nivel]) return;
+      alvo.innerHTML = svg;
+      alvo.dataset.pronto = "1";
+      alvo.dataset.pendente = "";
+      if (nivel === "conceitual") performance.mark("modelagem:pronto");
+    } catch (e) {
+      if (minha === vez[nivel]) alvo.textContent = `O diagrama não pôde ser desenhado (${e.message}). As tabelas desta seção trazem o mesmo conteúdo.`;
+    }
+  });
+  return fila;
+};
+
+const filtrar = () => {
+  const d = seletor.value;
+  for (const tr of document.querySelectorAll("table.filtrada tbody tr[data-dominios]")) {
+    tr.hidden = !tr.dataset.dominios.split(" ").includes(d);
+  }
+};
+
+const desenharTudo = () => { for (const nivel of Object.keys(alvos)) desenhar(nivel); };
+
+// Domínio pedido no endereço (?dominio=), como o ?er= da página de estrutura.
+const pedido = new URLSearchParams(location.search).get("dominio");
+if (pedido != null && [...seletor.options].some((o) => o.value === pedido)) seletor.value = pedido;
+document.getElementById("modelagem-form").addEventListener("submit", (e) => e.preventDefault());
+seletor.addEventListener("change", () => {
+  const url = new URL(location.href);
+  url.searchParams.set("dominio", seletor.value);
+  history.replaceState(null, "", url);
+  filtrar();
+  desenharTudo();
+});
+inteiro.addEventListener("change", () => desenhar("conceitual"));
+
+// Lógico e físico são grandes: desenhados só quando chegam perto da tela.
+const observador = new IntersectionObserver((entradas) => {
+  for (const e of entradas) {
+    if (!e.isIntersecting) continue;
+    const nivel = e.target.id.replace("-diagrama", "");
+    observador.unobserve(e.target);
+    visiveis.add(nivel);
+    desenhar(nivel);
+  }
+}, { rootMargin: "600px 0px" });
+observador.observe(alvos.logico);
+observador.observe(alvos.fisico);
+
+filtrar();
+desenhar("conceitual");
+redesenharNaTroca(mermaid, OPCOES, desenharTudo);
+</script>

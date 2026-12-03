@@ -102,6 +102,11 @@ async function rodadaDeDesempenho(nav, cpu, { view, expandir, maiorPermitido }) 
     await contexto.close();
   }
   {
+    const { contexto, m } = await abrir(nav, "/estrutura/modelagem/", { cpu, pronto: '#conceitual-diagrama[data-pronto="1"]' });
+    r.modelagem = m;
+    await contexto.close();
+  }
+  {
     const { contexto, m } = await abrir(nav, "/conceitos/", { cpu });
     r.conceitos = m;
     await contexto.close();
@@ -125,6 +130,8 @@ const METAS = [
   ["linhagem_tudo.quadro_max_ms", "Zoom e deslocamento no grafo inteiro: maior quadro", 100, "ms"],
   ["linhagem_coluna.quadro_max_ms", "Zoom e deslocamento no maior recorte por coluna permitido: maior quadro", 50, "ms"],
   ["estrutura.bytes_comprimidos", "Estrutura (com Mermaid): dados transferidos", 1_000_000, "B"],
+  ["modelagem.fcp_ms", "Modelagem: primeira renderização com conteúdo", 1500, "ms"],
+  ["modelagem.bytes_comprimidos", "Modelagem (com Mermaid): dados transferidos", 1_000_000, "B"],
   ["conceitos.bytes_comprimidos", "Conceitos: dados transferidos", 1_000_000, "B"],
 ];
 const pegar = (o, c) => c.split(".").reduce((x, k) => x?.[k], o);
@@ -183,7 +190,7 @@ async function funcionais(nav, { view, pacote }) {
   // 8. Telas menores: nenhuma rolagem horizontal da página a 390 px.
   {
     const rotas = ["/", "/governanca/", `/governanca/relacao/${view}/`, "/governanca/pergunta/P01/", "/governanca/metricas/", "/governanca/linhagem/",
-      "/governanca/evidencias/", "/estrutura/", "/conceitos/", "/conceitos/grao/", "/conceitos/limitacoes/", "/conceitos/roteiro/", "/procedencia/", "/origem/docs/arquitetura.md/"];
+      "/governanca/evidencias/", "/estrutura/", "/estrutura/modelagem/", "/conceitos/", "/conceitos/grao/", "/conceitos/limitacoes/", "/conceitos/roteiro/", "/procedencia/", "/origem/docs/arquitetura.md/"];
     const larguras = {};
     for (const r of rotas) {
       const { contexto, pagina, erros } = await abrir(nav, r, { viewport: { width: 390, height: 844 }, cache: true });

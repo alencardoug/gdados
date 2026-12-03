@@ -10,6 +10,7 @@ import { checkHeatmap } from "./calor.mjs";
 import { checkParity } from "./paridade.mjs";
 import { checkTrail, lerRoteiro } from "./trilha.mjs";
 import { checkGuides } from "./percursos.mjs";
+import { checkModeling } from "./modelagem.mjs";
 // Exceção à independência: a lista dos identificadores mascarados (só hashes) tem um dono, o portal.
 import { mascarar } from "../portal/src/lib/mascara.mjs";
 
@@ -396,6 +397,14 @@ export function verificarEstatica({ dist, origem }) {
   });
   add(6, "Comparação de infraestrutura: toda entrada de environments, com o estado de entrega", !ambientesFaltando.length && indisponivel,
     { entradas: pacote.environments.length, faltando: ambientesFaltando, indisponivel_marcado: indisponivel });
+
+  // 6. Modelagem em três níveis (rodada 12): colunas, tipos, chaves e cópias fiéis aos documentos da origem.
+  const modelagem = checkModeling(html(dist, "/estrutura/modelagem/"),
+    readFileSync(join(origem, "arquivos/docs/dicionario_de_dados.md"), "utf8"),
+    readFileSync(join(origem, "arquivos/docs/modelo_de_dados.md"), "utf8"), pacote);
+  add(6, "Modelagem: toda coluna do dicionário com tipo, obrigatoriedade e referência da origem; cópias em raw só quando declaradas",
+    !modelagem.errors.length && modelagem.columns === modelagem.expected_columns,
+    { colunas: modelagem.columns, esperadas: modelagem.expected_columns, chaves_estrangeiras: modelagem.foreign_keys, citadas_nas_ligacoes: modelagem.cited_foreign_keys, erros: modelagem.errors.slice(0, 20) });
 
   // 10. Revisão do que seria publicado: segredos e identificadores fora do escopo.
   const achados = { emails: new Set(), chaves: [], arquivos_proibidos: [], projetos_gcp: new Map() };

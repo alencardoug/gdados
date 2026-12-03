@@ -95,6 +95,19 @@ const roteiro = defineCollection({
   }),
 });
 
+// Modelo conceitual (docs/layout.md, rodada 12): agrupamento das tabelas de `oltp` em conceitos e
+// verbos das ligações. As ligações em si saem das chaves da origem (src/lib/modelagem.mjs).
+const modeloConceitual = defineCollection({
+  loader: file("src/conteudo/modelo_conceitual.yml"),
+  schema: z.object({
+    nome: z.string(),
+    dominio: z.string(),
+    descricao: z.string(),
+    tabelas: z.array(z.string()).min(1),
+    verbos: z.record(z.string(), z.string()).default({}),
+  }),
+});
+
 // O catálogo da origem é YAML. O loader nativo mantém cada seção sob sua chave.
 const catalogoLegado = defineCollection({
   loader: file("../origem/arquivos/src/mvp_ed1/legacy/catalogo.yml"),
@@ -102,4 +115,4 @@ const catalogoLegado = defineCollection({
   schema: z.unknown().transform((value) => ({ value })),
 });
 
-export const collections = { catalogoLegado, grupos, inventario, conceitos, limitacoes, percursos, roteiro };
+export const collections = { catalogoLegado, grupos, inventario, conceitos, limitacoes, modeloConceitual, percursos, roteiro };

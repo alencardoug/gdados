@@ -1,0 +1,193 @@
+# Modelo conceitual (camada editorial do gdados; docs/layout.md, rodada 12). É proposta do portal,
+# não declaração da origem: a origem declara as 40 tabelas de `oltp`, os domínios e as chaves
+# estrangeiras (Modelo de Dados §2.11 e Dicionário de Dados §2, trechos gerados dos modelos). O
+# portal só decide como agrupar as tabelas em conceitos de negócio e como ler cada ligação em
+# português.
+#
+# Regras conferidas no build (portal/src/lib/modelagem.mjs):
+#   - cada tabela de `oltp` está em exatamente um conceito, e o conceito fica no domínio dela;
+#   - a primeira tabela é a principal; as demais dependem dela por chave estrangeira obrigatória,
+#     direta ou por outra tabela do mesmo conceito (itens, histórico, endereços);
+#   - as ligações entre conceitos não são escritas aqui: saem das chaves estrangeiras. Aqui fica só
+#     o verbo, lido "<conceito referenciado> <verbo> <este conceito>". Ligação sem verbo, ou verbo
+#     sem ligação, interrompe o build.
+
+- id: segmento-de-cliente
+  nome: Segmento de cliente
+  dominio: clientes
+  descricao: Grupo comercial em que o cliente pode ser enquadrado.
+  tabelas: [customer_segments]
+
+- id: cliente
+  nome: Cliente
+  dominio: clientes
+  descricao: Quem compra no marketplace, com endereços, contatos e preferências.
+  tabelas: [customers, customer_addresses, customer_contacts, customer_preferences]
+  verbos: { segmento-de-cliente: classifica }
+
+- id: marca
+  nome: Marca
+  dominio: catalogo
+  descricao: Marca associada aos produtos.
+  tabelas: [brands]
+
+- id: categoria
+  nome: Categoria
+  dominio: catalogo
+  descricao: Categoria do catálogo, que pode estar dentro de outra categoria.
+  tabelas: [product_categories]
+  verbos: { categoria: contém }
+
+- id: produto
+  nome: Produto
+  dominio: catalogo
+  descricao: O produto como o marketplace o apresenta, antes das variações.
+  tabelas: [products]
+  verbos: { marca: assina, categoria: classifica }
+
+- id: sku
+  nome: SKU
+  dominio: catalogo
+  descricao: Uma variação vendável do produto (tamanho, cor ou embalagem).
+  tabelas: [product_variants]
+  verbos: { produto: "se desdobra em" }
+
+- id: lista-de-preco
+  nome: Lista de preço
+  dominio: catalogo
+  descricao: Lista de preços por canal e período, com o preço de cada SKU nela.
+  tabelas: [price_lists, product_prices]
+  verbos: { canal-de-venda: tem, sku: "tem preço em" }
+
+- id: fornecedor
+  nome: Fornecedor
+  dominio: compras
+  descricao: Empresa de quem o marketplace compra mercadoria.
+  tabelas: [suppliers]
+
+- id: ordem-de-compra
+  nome: Ordem de compra
+  dominio: compras
+  descricao: Pedido de compra enviado a um fornecedor, com os itens solicitados.
+  tabelas: [purchase_orders, purchase_order_items]
+  verbos: { fornecedor: recebe, sku: "é comprado em" }
+
+- id: recebimento
+  nome: Recebimento
+  dominio: compras
+  descricao: Chegada física da mercadoria de uma ordem de compra, com o que veio de cada item.
+  tabelas: [goods_receipts, goods_receipt_items]
+  verbos: { ordem-de-compra: "é entregue em", armazem: registra }
+
+- id: canal-de-venda
+  nome: Canal de venda
+  dominio: vendas
+  descricao: Por onde a venda acontece, como site, aplicativo ou loja física.
+  tabelas: [sales_channels]
+
+- id: carrinho
+  nome: Carrinho
+  dominio: vendas
+  descricao: Carrinho de compras e os itens colocados nele, convertido ou não em pedido.
+  tabelas: [carts, cart_items]
+  verbos: { cliente: abre, canal-de-venda: recebe, sku: "é colocado em" }
+
+- id: pedido
+  nome: Pedido
+  dominio: vendas
+  descricao: A compra feita pelo cliente, com seus itens e o histórico de estados.
+  tabelas: [orders, order_items, order_status_history]
+  verbos: { carrinho: vira, cliente: faz, canal-de-venda: recebe, sku: "é vendido em" }
+
+- id: meio-de-pagamento
+  nome: Meio de pagamento
+  dominio: pagamentos
+  descricao: Tipo de pagamento aceito, sem guardar credenciais.
+  tabelas: [payment_methods]
+
+- id: pagamento
+  nome: Pagamento
+  dominio: pagamentos
+  descricao: Intenção de pagar um pedido e suas tentativas, autorizações e capturas.
+  tabelas: [payments, payment_transactions]
+  verbos: { pedido: "é pago por", meio-de-pagamento: "é usado em" }
+
+- id: reembolso
+  nome: Reembolso
+  dominio: pagamentos
+  descricao: Devolução total ou parcial de um valor capturado.
+  tabelas: [refunds]
+  verbos: { pagamento: "é devolvido em" }
+
+- id: armazem
+  nome: Armazém
+  dominio: estoque
+  descricao: Centro de distribuição ou local onde o estoque fica.
+  tabelas: [warehouses]
+
+- id: saldo-de-estoque
+  nome: Saldo de estoque
+  dominio: estoque
+  descricao: Quantidade atual de um SKU em um armazém.
+  tabelas: [inventory_balances]
+  verbos: { sku: tem, armazem: guarda }
+
+- id: movimento-de-estoque
+  nome: Movimento de estoque
+  dominio: estoque
+  descricao: Entrada, saída, ajuste ou transferência de um SKU em um armazém.
+  tabelas: [inventory_movements]
+  verbos: { sku: "é movimentado em", armazem: registra }
+
+- id: reserva-de-estoque
+  nome: Reserva de estoque
+  dominio: estoque
+  descricao: Quantidade separada para um carrinho ou um pedido.
+  tabelas: [stock_reservations]
+  verbos: { carrinho: gera, pedido: gera, sku: "é reservado em", armazem: atende }
+
+- id: transportadora
+  nome: Transportadora
+  dominio: logistica
+  descricao: Empresa que leva as remessas até o cliente.
+  tabelas: [carriers]
+
+- id: remessa
+  nome: Remessa
+  dominio: logistica
+  descricao: Envio de itens de um pedido, com os eventos de coleta, trânsito e entrega.
+  tabelas: [shipments, shipment_items, delivery_events]
+  verbos: { transportadora: transporta, pedido: "é enviado em", armazem: despacha }
+
+- id: campanha
+  nome: Campanha
+  dominio: marketing
+  descricao: Ação de marketing com período de vigência.
+  tabelas: [campaigns]
+
+- id: cupom
+  nome: Cupom
+  dominio: marketing
+  descricao: Cupom de desconto, com regras e limites de uso.
+  tabelas: [coupons]
+  verbos: { campanha: lança }
+
+- id: uso-de-cupom
+  nome: Uso de cupom
+  dominio: marketing
+  descricao: O uso efetivo de um cupom por um cliente em um pedido.
+  tabelas: [coupon_redemptions]
+  verbos: { cupom: "é usado em", cliente: faz, pedido: tem }
+
+- id: agente-de-atendimento
+  nome: Agente de atendimento
+  dominio: atendimento
+  descricao: Pessoa da equipe que atende os chamados.
+  tabelas: [support_agents]
+
+- id: chamado
+  nome: Chamado
+  dominio: atendimento
+  descricao: Solicitação de atendimento, com interações, atribuições e mudanças de estado.
+  tabelas: [support_tickets, ticket_events]
+  verbos: { agente-de-atendimento: atende, cliente: abre, pedido: motiva, remessa: motiva }
