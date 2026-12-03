@@ -92,8 +92,8 @@ O histórico desta conversa não é necessário para compreender o escopo docume
 
 **Retomada de 03/12/2026:** a pedido do Owner, a rodada 12 da frente de layout criou a página
 `/estrutura/modelagem/`, com os modelos conceitual, lógico e físico do schema `oltp` da origem
-([layout §6, rodada 12](docs/layout.md)). E3 local 84 de 84; commit local, **não publicado**: o push
-publica e espera o "pode" do Owner, que também avalia o agrupamento em conceitos.
+([layout §6, rodada 12](docs/layout.md)), ligada à inicial, à estrutura, às páginas de relação, à
+busca e aos termos de modelagem. E3 local 84 de 84; aprovada e publicada pelo Owner no mesmo dia.
 
 **Retomada de 20/11/2026 (sessão `claude2`):**
 

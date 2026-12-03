@@ -792,3 +792,21 @@ diagramas lógico e físico só são desenhados quando chegam perto da tela. E3:
 **Perguntas ao Owner.** O agrupamento em 27 conceitos faz sentido para você, ou prefere outro corte
 (por exemplo, "Uso de cupom" dentro de "Cupom")? Os verbos estão naturais? Quer que o modelo
 dimensional ganhe a mesma página em três níveis?
+
+Decisão do Owner (03/12/2026): "Ficou ótimo, aprovado, pode publicar", pedindo que a página fosse
+ligada às que fizessem sentido. Ligações acrescentadas antes da publicação
+(`portal/src/lib/modelagem-no-portal.mjs` carrega o modelo uma vez para todas):
+
+- inicial: o cartão "Estrutura e ambientes" aponta para a modelagem;
+- estrutura: a seção do diagrama ER diz que ele é o dimensional e aponta para o transacional;
+- página de cada relação: `raw.<tabela>` e `raw_legacy.<tabela>` de `oltp` dizem de que conceito são
+  cópia e abrem o domínio; as de `analytics` listam os conceitos de origem, com a contagem de colunas
+  da linhagem;
+- busca: a página e os 27 conceitos ("Pedido", "Remessa"…), cada um abrindo o seu domínio;
+- termos "Entidade, relacionamento e cardinalidade", "Chave…" e "Normalização" e o percurso "Comparar
+  as perspectivas e os ambientes" ganham a página como exemplo ou prática;
+- páginas do Modelo de Dados e do Dicionário de Dados da origem: um aviso "No portal" aponta para a
+  modelagem.
+
+E3: **84 de 84** ([resultado](../verificacao/resultados/2026-12-03T07-48-37-768Z.json)). Publicada
+pelo push no `main` em 03/12/2026, com o "pode" do Owner.
